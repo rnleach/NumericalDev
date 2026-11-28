@@ -95,7 +95,8 @@ eagle_avx2_log1p_pd(__m256d x)
     __m256d const small_x_range_high = _mm256_cmp_pd(x, _mm256_set1_pd(0x1.a827999fcef32p-2), _CMP_LE_OQ);
     __m256d const small_mask = _mm256_and_pd(small_x_range_low, small_x_range_high);
     
-    __m256d const reals_mask = _mm256_cmp_pd(x, _mm256_set1_pd(-1.0), _CMP_GT_OQ);
+    __m256d reals_mask = _mm256_cmp_pd(x, _mm256_set1_pd(-1.0), _CMP_GT_OQ);
+    reals_mask = _mm256_andnot_pd(posinf_mask, reals_mask);
     i32 reals_exist  =  _mm256_movemask_pd(reals_mask);
     i32 smalls_exist = _mm256_movemask_pd(small_mask);
     i32 reals_not_smalls = reals_exist ^ smalls_exist;
