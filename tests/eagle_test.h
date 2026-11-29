@@ -39,7 +39,7 @@ static inline f64 eagle_expm1(f64 x);               /* exp(x) - 1               
 static inline f64 eagle_log(f64 x);                 /* ln(x)                                  */
 static inline f64 eagle_log1p(f64 x);               /* ln(1 + x)                              */
 static inline f64 eagle_log1mexp(f64 x);            /* ln(1 - exp(-x))                        */ /* NOTE: common alternative formulations */
-static inline f64 eagle_log1pexp(f64 x);            /* ln(1 + exp(x))                         */ /* TODO */
+static inline f64 eagle_log1pexp(f64 x);            /* ln(1 + exp(x))                         */
 static inline f64 eagle_logaddexp(f64 x, f64 y);    /* ln(exp(x) + exp(y))                    */ /* TODO */
 static inline f64 eagle_logsumexp(size n, f64 *xs); /* ln(exp(x1) + exp(x2) + ... + exp(xn))  */ /* TODO */
 static inline f64 eagle_logistic(f64 x);            /* ln(1 / (1 + exp(-x)))                  */ /* TODO */
@@ -59,6 +59,7 @@ static inline f64 eagle_logit(f64 x);               /* ln(x / (1 - x))          
  *-------------------------------------------------------------------------------------------------------------------------*/
 #ifdef __AVX2__
 
+static inline __m256d eagle_avx2_negate_pd(__m256d v);
 static inline void eagle_avx2_twosum(__m256d a, __m256d b, __m256d *s, __m256d *e);
 
 static inline __m256d eagle_avx2_exp_pd(__m256d x);
@@ -66,6 +67,7 @@ static inline __m256d eagle_avx2_expm1_pd(__m256d x);
 static inline __m256d eagle_avx2_log_pd(__m256d x);
 static inline __m256d eagle_avx2_log1p_pd(__m256d x);
 static inline __m256d eagle_avx2_log1mexp_pd(__m256d x);
+static inline __m256d eagle_avx2_log1pexp(f64 x);
 
 #endif
 
@@ -76,6 +78,7 @@ static inline __m256d eagle_avx2_log1mexp_pd(__m256d x);
  *-------------------------------------------------------------------------------------------------------------------------*/
 #if ELK_AVX_512 
 
+static inline __m512d eagle_avx512_negate_pd(__m512d v);
 static inline void eagle_avx512_twosum(__m512d a, __m512d b, __m512d *s, __m512d *e);
 
 static inline __m512d eagle_avx512_exp_pd(__m512d x);
@@ -83,6 +86,7 @@ static inline __m512d eagle_avx512_expm1_pd(__m512d x);
 static inline __m512d eagle_avx512_log_pd(__m512d x);
 static inline __m512d eagle_avx512_log1p_pd(__m512d x);
 static inline __m512d eagle_avx512_log1mexp_pd(__m512d x);
+static inline __m256d eagle_avx512_log1pexp(f64 x);
 
 #endif
 
@@ -92,6 +96,7 @@ static inline __m512d eagle_avx512_log1mexp_pd(__m512d x);
  *
  *-------------------------------------------------------------------------------------------------------------------------*/
 static inline f64 test_std_log1mexp(f64 x);
+static inline f64 test_std_log1pexp(f64 x);
 
 /*---------------------------------------------------------------------------------------------------------------------------
  *
@@ -215,7 +220,34 @@ test_std_log1mexp(f64 x)
 }
 
 
+static inline f64 
+test_std_log1pexp(f64 x)
+{
+    if(x == EAGLE_NEG_INF) { return 0.0; }
+
+    f64 const THR = 37.0;
+
+    b32 const pos = (x > 0.0);
+    f64 const u = pos ? -x : x;
+    f64 const addend = pos ? x : 0.0;
+
+    f64 const u_eval = (x > THR) ? -THR : u;
+    f64 const tail = (x > THR) ? 0.0 : log1p(2.0 + expm1(u_eval));
+
+    f64 const out = addend + tail;
+
+    return out;
+}
+
 #ifdef __AVX2__
+
+static inline __m256d
+eagle_avx2_negate_pd(__m256d v)
+{
+    /* Creates a vector of [ -0.0, -0.0, -0.0, -0.0 ] (0x8000000000000000ULL per lane) */
+    __m256d const sign_mask = _mm256_castsi256_pd(_mm256_set1_epi64x(0x8000000000000000ULL));
+    return _mm256_xor_pd(v, sign_mask);
+}
 
 static inline void
 eagle_avx2_twosum(__m256d a, __m256d b, __m256d *s, __m256d *e)
@@ -232,6 +264,14 @@ eagle_avx2_twosum(__m256d a, __m256d b, __m256d *s, __m256d *e)
 #endif
 
 #if ELK_AVX_512
+
+static inline __m512d 
+eagle_avx512_negate_pd(__m512d v)
+{
+    __m512i sign_mask = _mm512_set1_epi64(0x8000000000000000ULL);
+    __m512i vi = _mm512_castpd_si512(v);
+    return _mm512_castsi512_pd(_mm512_xor_si512(vi, sign_mask));
+}
 
 static inline void
 eagle_avx512_twosum(__m512d a, __m512d b, __m512d *s, __m512d *e)

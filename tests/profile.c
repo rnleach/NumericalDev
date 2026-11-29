@@ -1,4 +1,5 @@
 #include <inttypes.h>
+#include <float.h>
 #include <math.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -15,6 +16,7 @@
 #include "../log/log.c"
 #include "../log1p/log1p.c"
 #include "../log1mexp/log1mexp.c"
+#include "../log1pexp/log1pexp.c"
 
 #include<immintrin.h>
 
@@ -126,6 +128,22 @@ profile_log1mexp_std(f64 *xs, f64 *std_vals)
 }
 
 static inline void
+profile_log1pexp_std(f64 *xs, f64 *std_vals)
+{
+    CoyProfileAnchor ap;
+    for(size i = 0; i < COUNT_TRIALS; ++i)
+    {
+        f64 val = xs[i];
+        atomic_signal_fence(memory_order_seq_cst);
+        ap = COY_START_PROFILE_BLOCK("log1pexp-std-test");
+        f64 lval = test_std_log1pexp(val);
+        COY_END_PROFILE(ap);
+        atomic_signal_fence(memory_order_seq_cst);
+        std_vals[i] = lval;
+    }
+}
+
+static inline void
 profile_exp_scalar(f64 *xs, f64 *scalar_vals)
 {
     CoyProfileAnchor ap;
@@ -199,6 +217,22 @@ profile_log1mexp_scalar(f64 *xs, f64 *scalar_vals)
         atomic_signal_fence(memory_order_seq_cst);
         ap = COY_START_PROFILE_BLOCK("log1mexp-scalar-test");
         f64 lval = eagle_log1mexp(val);
+        COY_END_PROFILE(ap);
+        atomic_signal_fence(memory_order_seq_cst);
+        scalar_vals[i] = lval;
+    }
+}
+
+static inline void
+profile_log1pexp_scalar(f64 *xs, f64 *scalar_vals)
+{
+    CoyProfileAnchor ap;
+    for(size i = 0; i < COUNT_TRIALS; ++i)
+    {
+        f64 val = xs[i];
+        atomic_signal_fence(memory_order_seq_cst);
+        ap = COY_START_PROFILE_BLOCK("log1pexp-scalar-test");
+        f64 lval = eagle_log1pexp(val);
         COY_END_PROFILE(ap);
         atomic_signal_fence(memory_order_seq_cst);
         scalar_vals[i] = lval;
@@ -287,6 +321,22 @@ profile_log1mexp_avx2(f64 *xs, f64 *avx2_vals)
     }
 }
 
+static inline void
+profile_log1pexp_avx2(f64 *xs, f64 *avx2_vals)
+{
+    CoyProfileAnchor ap;
+    for(size i = 0; i < COUNT_TRIALS; i += 4)
+    {
+        __m256d xvec = _mm256_loadu_pd(&xs[i]);
+        atomic_signal_fence(memory_order_seq_cst);
+        ap = COY_START_PROFILE_BLOCK("log1pexp-avx2-test");
+        __m256d evec = eagle_avx2_log1pexp_pd(xvec);
+        COY_END_PROFILE(ap);
+        atomic_signal_fence(memory_order_seq_cst);
+        _mm256_storeu_pd(&avx2_vals[i], evec);
+    }
+}
+
 #endif
 
 #if ELK_AVX_512
@@ -365,6 +415,22 @@ profile_log1mexp_avx512(f64 *xs, f64 *avx512_vals)
         atomic_signal_fence(memory_order_seq_cst);
         ap = COY_START_PROFILE_BLOCK("log1mexp-avx512-test");
         __m512d evec = eagle_avx512_log1mexp_pd(xvec);
+        COY_END_PROFILE(ap);
+        atomic_signal_fence(memory_order_seq_cst);
+        _mm512_storeu_pd(&avx512_vals[i], evec);
+    }
+}
+
+static inline void
+profile_log1pexp_avx512(f64 *xs, f64 *avx512_vals)
+{
+    CoyProfileAnchor ap;
+    for(size i = 0; i < COUNT_TRIALS; i += 8)
+    {
+        __m512d xvec = _mm512_loadu_pd(&xs[i]);
+        atomic_signal_fence(memory_order_seq_cst);
+        ap = COY_START_PROFILE_BLOCK("log1pexp-avx512-test");
+        __m512d evec = eagle_avx512_log1pexp_pd(xvec);
         COY_END_PROFILE(ap);
         atomic_signal_fence(memory_order_seq_cst);
         _mm512_storeu_pd(&avx512_vals[i], evec);
@@ -458,7 +524,7 @@ main(i32 argc, char *argv[])
      *---------------------------------------------------------------------------------------------------------------------*/
     eco_arena_reset(alloc);
 
-    allocate_buffers_and_fill_xs(min_log1p_arg, max_log1p_arg, &xs, &vals, alloc);
+    allocate_buffers_and_fill_xs(0.0, DBL_MAX, &xs, &vals, alloc);
 
     profile_log1mexp_std(xs, vals);
     profile_log1mexp_scalar(xs, vals);
@@ -471,6 +537,27 @@ main(i32 argc, char *argv[])
     profile_log1mexp_avx512(xs, vals);
 #endif
 
+    /*-----------------------------------------------------------------------------------------------------------------------
+     *                                                log1pexp tests
+     *---------------------------------------------------------------------------------------------------------------------*/
+    eco_arena_reset(alloc);
+
+    allocate_buffers_and_fill_xs(-DBL_MAX, DBL_MAX, &xs, &vals, alloc);
+
+    profile_log1pexp_std(xs, vals);
+    profile_log1pexp_scalar(xs, vals);
+
+#if __AVX2__
+    profile_log1pexp_avx2(xs, vals);
+#endif
+
+#if ELK_AVX_512
+    profile_log1pexp_avx512(xs, vals);
+#endif
+
+    /*-----------------------------------------------------------------------------------------------------------------------
+     *                                             Finish Up and Report
+     *---------------------------------------------------------------------------------------------------------------------*/
     coy_profile_end();
 
 #if COY_PROFILE
@@ -501,6 +588,11 @@ main(i32 argc, char *argv[])
     u64 log1mexp_scalar_elapsed = 0;
     u64 log1mexp_avx2_elapsed = 0;
     u64 log1mexp_avx512_elapsed = 0;
+
+    u64 log1pexp_std_elapsed = 0;
+    u64 log1pexp_scalar_elapsed = 0;
+    u64 log1pexp_avx2_elapsed = 0;
+    u64 log1pexp_avx512_elapsed = 0;
 
     for(i32 i = 0; i < COY_PROFILE_NUM_BLOCKS; ++i)
     {
@@ -619,6 +711,28 @@ main(i32 argc, char *argv[])
                 log1mexp_avx512_elapsed = block->tsc_elapsed_exclusive; 
             }
 
+            /* --------------- log1pexp tests --------------- */
+
+            if(elk_str_eq(label, (ElkStr){ .start = "log1pexp-std-test", .len = 17}))
+            {
+                log1pexp_std_elapsed = block->tsc_elapsed_exclusive; 
+            }
+
+            if(elk_str_eq(label, (ElkStr){ .start = "log1pexp-scalar-test", .len = 20}))
+            {
+                log1pexp_scalar_elapsed = block->tsc_elapsed_exclusive; 
+            }
+
+            if(elk_str_eq(label, (ElkStr){ .start = "log1pexp-avx2-test", .len = 18}))
+            {
+                log1pexp_avx2_elapsed = block->tsc_elapsed_exclusive; 
+            }
+
+            if(elk_str_eq(label, (ElkStr){ .start = "log1pexp-avx512-test", .len = 20}))
+            {
+                log1pexp_avx512_elapsed = block->tsc_elapsed_exclusive; 
+            }
+
             /* --------------- end of tests section --------------- */
 
             printf("%-32s Hits: %3"PRIu64" Exclusive: %6.2lf%%", block->label, block->hit_count, block->exclusive_pct);
@@ -654,6 +768,9 @@ main(i32 argc, char *argv[])
     printf("log1mexp() Scalar  Elapsed = %13ld\n", log1mexp_scalar_elapsed);
     printf("log1mexp() AVX2    Elapsed = %13ld\n", log1mexp_avx2_elapsed);
     printf("log1mexp() AVX5122 Elapsed = %13ld\n", log1mexp_avx512_elapsed);
+    printf("log1pexp() Scalar  Elapsed = %13ld\n", log1pexp_scalar_elapsed);
+    printf("log1pexp() AVX2    Elapsed = %13ld\n", log1pexp_avx2_elapsed);
+    printf("log1pexp() AVX5122 Elapsed = %13ld\n", log1pexp_avx512_elapsed);
     printf("\n");
     printf("     exp() Scalar Speed up = %5.2lf\n", (f64)exp_std_elapsed / (f64)exp_scalar_elapsed);
     printf("     exp() AVX2 Speed up   = %5.2lf\n", (f64)exp_std_elapsed / (f64)exp_avx2_elapsed);
@@ -670,6 +787,9 @@ main(i32 argc, char *argv[])
     printf("log1mexp() Scalar Speed up = %5.2lf\n", (f64)log1mexp_std_elapsed / (f64)log1mexp_scalar_elapsed);
     printf("log1mexp() AVX2 Speed up   = %5.2lf\n", (f64)log1mexp_std_elapsed / (f64)log1mexp_avx2_elapsed);
     printf("log1mexp() AVX512 Speed up = %5.2lf\n", (f64)log1mexp_std_elapsed / (f64)log1mexp_avx512_elapsed);
+    printf("log1pexp() Scalar Speed up = %5.2lf\n", (f64)log1pexp_std_elapsed / (f64)log1pexp_scalar_elapsed);
+    printf("log1pexp() AVX2 Speed up   = %5.2lf\n", (f64)log1pexp_std_elapsed / (f64)log1pexp_avx2_elapsed);
+    printf("log1pexp() AVX512 Speed up = %5.2lf\n", (f64)log1pexp_std_elapsed / (f64)log1pexp_avx512_elapsed);
 
 #endif
     return EXIT_SUCCESS;

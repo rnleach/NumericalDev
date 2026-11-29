@@ -78,14 +78,6 @@ eagle_convert_epi64_to_pd_avx2(__m256i x)
 }
 
 static inline __m256d
-eagle_avx2_negate_pd(__m256d v)
-{
-    /* Creates a vector of [ -0.0, -0.0, -0.0, -0.0 ] (0x8000000000000000ULL per lane) */
-    __m256d const sign_mask = _mm256_castsi256_pd(_mm256_set1_epi64x(0x8000000000000000ULL));
-    return _mm256_xor_pd(v, sign_mask);
-}
-
-static inline __m256d
 eagle_avx2_log_pd(__m256d x)
 {
 #define SQRT2      _mm256_set1_pd(+0x1.6a09e667f3bcdp+0000)
@@ -190,13 +182,6 @@ eagle_convert_epi64_to_pd_avx512(__m512i x)
     __m512i biased = _mm512_add_epi64(x, magic);
     __m512d as_dbl = _mm512_castsi512_pd(biased);
     return _mm512_sub_pd(as_dbl, bias);
-}
-
-static inline __m512d eagle_avx512_negate_pd(__m512d v)
-{
-    __m512i sign_mask = _mm512_set1_epi64(0x8000000000000000ULL);
-    __m512i vi = _mm512_castpd_si512(v);
-    return _mm512_castsi512_pd(_mm512_xor_si512(vi, sign_mask));
 }
 
 static inline __m512d

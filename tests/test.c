@@ -19,6 +19,7 @@
 #include "../log/log.c"
 #include "../log1p/log1p.c"
 #include "../log1mexp/log1mexp.c"
+#include "../log1pexp/log1pexp.c"
 
 #include <immintrin.h>
 
@@ -28,6 +29,12 @@ static f64 const min_exp_arg = -0x1.74910d52d3050p+0009;
 static f64 const max_exp_arg = +0x1.62e42fefa39efp+0009;
 
 #define COUNT_TRIALS (8LL * 1000000LL)
+
+typedef struct
+{
+    f64 true_value;
+    f64 ulps_error;
+} MpfrError;
 
 static inline f64
 ulp_error_vs_mpfr(f64 x, f64 my_val, mpfr_t mx, mpfr_t mtrue)
@@ -440,6 +447,87 @@ test_log1mexp_scalar(void)
     fprintf(stdout, "log1mexp - Scalar |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
 }
 
+static inline MpfrError
+ulp_error_vs_mpfr_log1pexp(f64 x, f64 my, mpfr_t mx, mpfr_t mt)
+{
+    MpfrError err = {0};
+
+    mpfr_set_d(mx, x, MPFR_RNDN);
+    mpfr_exp(mt, mx, MPFR_RNDN);
+    mpfr_log1p(mt, mt, MPFR_RNDN);
+    err.true_value = mpfr_get_d(mt, MPFR_RNDN);
+    err.ulps_error = ulp_error_vs_mpfr(x, my, mx, mt);
+
+    return err;
+}
+
+void
+test_log1pexp_scalar(void)
+{
+    /* Test special cases */
+    f64 test_result;
+    test_result = eagle_log1pexp(EAGLE_NAN);     Assert(isnan(test_result));
+    test_result = eagle_log1pexp(EAGLE_NEG_INF); Assert(test_result == 0.0);
+    test_result = eagle_log1pexp(EAGLE_POS_INF); Assert(test_result == EAGLE_POS_INF);
+
+    /* Seed random number generator for reproducible results */
+    ElkRandomState ran = elk_random_state_create(11);
+
+    /* Set ranges to focus testing on, make sure each range receives adequate testing. */
+    f64 const min = -DBL_MAX;             /* Large negatives.     */
+    f64 const mid1 = -37.0;               /* Not large negatives. */
+    f64 const mid2 = -EAGLE_SUBNORM_MAX;  /* Subnormals.          */
+    f64 const mid3 = EAGLE_SUBNORM_MAX;   /* Not large positives. */
+    f64 const mid4 = 37.0;                /* Large positives.     */
+    f64 const max = DBL_MAX;
+
+    i64 count = 0;
+    i64 count1 = 0;
+
+    i64 const lows[5]  = {                0,     COUNT_TRIALS / 5, 2 * COUNT_TRIALS / 5, 3 * COUNT_TRIALS / 5, 4 * COUNT_TRIALS / 5 };
+    i64 const highs[5] = { COUNT_TRIALS / 5, 2 * COUNT_TRIALS / 5, 3 * COUNT_TRIALS / 5, 4 * COUNT_TRIALS / 5,     COUNT_TRIALS     };
+    f64 const mins[5]  = {  min, mid1, mid2, mid3, mid4 };
+    f64 const maxs[5]  = { mid1, mid2, mid3, mid4,  max };
+
+    /* Set up memory and variables for mpfr */
+    mpfr_t mx, mt;
+    mpfr_init2(mx, 53);
+    mpfr_init2(mt, 256);
+
+    for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
+    {
+        for(i64 i = lows[range]; i < highs[range]; ++i)
+        {
+            f64 const minr = mins[range];
+            f64 const maxr = maxs[range];
+
+            f64 x = minr + elk_random_state_uniform_f64(&ran) * (maxr - minr);
+
+            f64 eagle_math = eagle_log1pexp(x);
+            MpfrError result = ulp_error_vs_mpfr_log1pexp(x, eagle_math, mx, mt);
+            i64 diff = (i64)nearbyint(result.ulps_error);
+
+            ++count;
+
+            if(diff > 0) 
+            {
+                ++count1; 
+
+                if(diff > 1)
+                {
+                    fprintf(stderr, "scalar input: %a stdlib log1pexp: %a custom log1pexp: %a difference in ulps %ld\n",
+                            x, result.true_value, eagle_math, diff);
+                }
+            }
+        }
+    }
+
+    /* Clean up mpfr memory */
+    mpfr_clears(mx, mt, (mpfr_ptr)0);
+
+    fprintf(stdout, "log1pexp - Scalar |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+}
+
 #ifdef __AVX2__ 
 
 typedef union
@@ -845,7 +933,7 @@ test_log1mexp_avx2(void)
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
-        for(i64 i = lows[range]; i < highs[range]; ++i)
+        for(i64 i = lows[range]; i < highs[range]; i += 4)
         {
             f64 const minr = mins[range];
             f64 const maxr = maxs[range];
@@ -888,6 +976,89 @@ test_log1mexp_avx2(void)
     mpfr_clears(mx, mt, (mpfr_ptr)0);
 
     fprintf(stdout, "log1mexp - AVX2   |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+}
+
+void
+test_log1pexp_avx2(void)
+{
+    /* Test special cases */
+    Vec256Pun test_x = {0};
+    Vec256Pun test_result = {0};
+    test_x.arr[0] = EAGLE_NAN;
+    test_x.arr[1] = EAGLE_NEG_INF;
+    test_x.arr[2] = EAGLE_POS_INF;
+
+    test_result.vec = eagle_avx2_log1pexp_pd(test_x.vec);
+    Assert(isnan(test_result.arr[0]));
+    Assert(test_result.arr[1] == 0.0);
+    Assert(test_result.arr[2] == EAGLE_POS_INF);
+
+    /* Seed random number generator for reproducible results */
+    ElkRandomState ran = elk_random_state_create(11);
+
+    /* Set ranges to focus testing on, make sure each range receives adequate testing. */
+    f64 const min = -DBL_MAX;             /* Large negatives.     */
+    f64 const mid1 = -37.0;               /* Not large negatives. */
+    f64 const mid2 = -EAGLE_SUBNORM_MAX;  /* Subnormals.          */
+    f64 const mid3 = EAGLE_SUBNORM_MAX;   /* Not large positives. */
+    f64 const mid4 = 37.0;                /* Large positives.     */
+    f64 const max = DBL_MAX;
+
+    i64 count = 0;
+    i64 count1 = 0;
+
+    i64 const lows[5]  = {                0,     COUNT_TRIALS / 5, 2 * COUNT_TRIALS / 5, 3 * COUNT_TRIALS / 5, 4 * COUNT_TRIALS / 5 };
+    i64 const highs[5] = { COUNT_TRIALS / 5, 2 * COUNT_TRIALS / 5, 3 * COUNT_TRIALS / 5, 4 * COUNT_TRIALS / 5,     COUNT_TRIALS     };
+    f64 const mins[5]  = {  min, mid1, mid2, mid3, mid4 };
+    f64 const maxs[5]  = { mid1, mid2, mid3, mid4,  max };
+
+    /* Set up memory and variables for mpfr */
+    mpfr_t mx, mt;
+    mpfr_init2(mx, 53);
+    mpfr_init2(mt, 256);
+
+    for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
+    {
+        for(i64 i = lows[range]; i < highs[range]; i += 4)
+        {
+            f64 const minr = mins[range];
+            f64 const maxr = maxs[range];
+
+            Vec256Pun x = {0};
+            Vec256Pun eagle_math = {0};
+
+            for(i64 j = 0; j < 4; ++j)
+            {
+                x.arr[j] = minr + elk_random_state_uniform_f64(&ran) * (maxr - minr);
+            }
+
+            eagle_math.vec = eagle_avx2_log1pexp_pd(x.vec);
+
+            for(i64 j = 0; j < 4; ++j)
+            {
+                MpfrError result = ulp_error_vs_mpfr_log1pexp(x.arr[j], eagle_math.arr[j], mx, mt);
+                i64 diff = (i64)nearbyint(result.ulps_error);
+
+                ++count;
+
+                if(diff > 0) 
+                {
+                    ++count1; 
+
+                    if(diff > 1)
+                    {
+                        fprintf(stderr, "avx2 input: %a mpfr log1pexp: %a custom log1pexp: %a difference in ulps %ld\n",
+                                x.arr[j], result.true_value, eagle_math.arr[j], diff);
+                    }
+                }
+            }
+        }
+    }
+
+    /* Clean up mpfr memory */
+    mpfr_clears(mx, mt, (mpfr_ptr)0);
+
+    fprintf(stdout, "log1pexp - AVX2   |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
 }
 
 #endif
@@ -1089,7 +1260,7 @@ test_expm1_avx512(void)
     test_x.arr[3] = EAGLE_NEG_INF;
     test_x.arr[4] = min_exp_arg - 1.0;
 
-    test_result.vec = eagle_avx512_exp_pd(test_x.vec);
+    test_result.vec = eagle_avx512_expm1_pd(test_x.vec);
     Assert(isnan(test_result.arr[0]));
     Assert(test_result.arr[1] == EAGLE_POS_INF);
     Assert(test_result.arr[2] == EAGLE_POS_INF);
@@ -1340,6 +1511,89 @@ test_log1mexp_avx512(void)
     fprintf(stdout, "log1mexp - AVX512 |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
 }
 
+void
+test_log1pexp_avx512(void)
+{
+    /* Test special cases */
+    Vec512Pun test_x = {0};
+    Vec512Pun test_result = {0};
+    test_x.arr[0] = EAGLE_NAN;
+    test_x.arr[1] = EAGLE_NEG_INF;
+    test_x.arr[2] = EAGLE_POS_INF;
+
+    test_result.vec = eagle_avx512_log1pexp_pd(test_x.vec);
+    Assert(isnan(test_result.arr[0]));
+    Assert(test_result.arr[1] == 0.0);
+    Assert(test_result.arr[2] == EAGLE_POS_INF);
+
+    /* Seed random number generator for reproducible results */
+    ElkRandomState ran = elk_random_state_create(11);
+
+    /* Set ranges to focus testing on, make sure each range receives adequate testing. */
+    f64 const min = -DBL_MAX;             /* Large negatives.     */
+    f64 const mid1 = -37.0;               /* Not large negatives. */
+    f64 const mid2 = -EAGLE_SUBNORM_MAX;  /* Subnormals.          */
+    f64 const mid3 = EAGLE_SUBNORM_MAX;   /* Not large positives. */
+    f64 const mid4 = 37.0;                /* Large positives.     */
+    f64 const max = DBL_MAX;
+
+    i64 count = 0;
+    i64 count1 = 0;
+
+    i64 const lows[5]  = {                0,     COUNT_TRIALS / 5, 2 * COUNT_TRIALS / 5, 3 * COUNT_TRIALS / 5, 4 * COUNT_TRIALS / 5 };
+    i64 const highs[5] = { COUNT_TRIALS / 5, 2 * COUNT_TRIALS / 5, 3 * COUNT_TRIALS / 5, 4 * COUNT_TRIALS / 5,     COUNT_TRIALS     };
+    f64 const mins[5]  = {  min, mid1, mid2, mid3, mid4 };
+    f64 const maxs[5]  = { mid1, mid2, mid3, mid4,  max };
+
+    /* Set up memory and variables for mpfr */
+    mpfr_t mx, mt;
+    mpfr_init2(mx, 53);
+    mpfr_init2(mt, 256);
+
+    for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
+    {
+        for(i64 i = lows[range]; i < highs[range]; i += 8)
+        {
+            f64 const minr = mins[range];
+            f64 const maxr = maxs[range];
+
+            Vec512Pun x = {0};
+            Vec512Pun eagle_math = {0};
+
+            for(i64 j = 0; j < 8; ++j)
+            {
+                x.arr[j] = minr + elk_random_state_uniform_f64(&ran) * (maxr - minr);
+            }
+
+            eagle_math.vec = eagle_avx512_log1pexp_pd(x.vec);
+
+            for(i64 j = 0; j < 8; ++j)
+            {
+                MpfrError result = ulp_error_vs_mpfr_log1pexp(x.arr[j], eagle_math.arr[j], mx, mt);
+                i64 diff = (i64)nearbyint(result.ulps_error);
+
+                ++count;
+
+                if(diff > 0) 
+                {
+                    ++count1; 
+
+                    if(diff > 1)
+                    {
+                        fprintf(stderr, "avx512 input: %e mpfr log1pexp: %e custom log1pexp: %e difference in ulps %ld\n",
+                                x.arr[j], result.true_value, eagle_math.arr[j], diff);
+                    }
+                }
+            }
+        }
+    }
+
+    /* Clean up mpfr memory */
+    mpfr_clears(mx, mt, (mpfr_ptr)0);
+
+    fprintf(stdout, "log1pexp - AVX512 |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+}
+
 #endif
 
 typedef void (*TestFunction)(void);
@@ -1401,6 +1655,7 @@ main(int argc, char *argv[])
     ADD_TEST(test_expm1_scalar);
     ADD_TEST(test_log1p_scalar);
     ADD_TEST(test_log1mexp_scalar);
+    ADD_TEST(test_log1pexp_scalar);
 
 #endif
 
@@ -1411,6 +1666,7 @@ main(int argc, char *argv[])
     ADD_TEST(test_expm1_avx2);
     ADD_TEST(test_log1p_avx2);
     ADD_TEST(test_log1mexp_avx2);
+    ADD_TEST(test_log1pexp_avx2);
 
 #endif
 
@@ -1421,6 +1677,7 @@ main(int argc, char *argv[])
     ADD_TEST(test_expm1_avx512);
     ADD_TEST(test_log1p_avx512);
     ADD_TEST(test_log1mexp_avx512);
+    ADD_TEST(test_log1pexp_avx512);
 
 #endif
 
