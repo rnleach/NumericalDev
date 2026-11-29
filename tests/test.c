@@ -140,12 +140,17 @@ test_exp_scalar(void)
     fprintf(stdout, "     exp - Scalar |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
 }
 
-static inline f64
+static inline MpfrError
 ulp_error_vs_mpfr_log(f64 x, f64 my, mpfr_t mx, mpfr_t mt)
 {
+    MpfrError err = {0};
+
     mpfr_set_d(mx, x, MPFR_RNDN);
     mpfr_log(mt, mx, MPFR_RNDN);
-    return ulp_error_vs_mpfr(x, my, mx, mt);
+    err.true_value = mpfr_get_d(mt, MPFR_RNDN);
+    err.ulps_error = ulp_error_vs_mpfr(x, my, mx, mt);
+
+    return err;
 }
 
 void
@@ -189,23 +194,19 @@ test_log_scalar(void)
             f64 const maxr = maxs[range];
 
             f64 x = minr + elk_random_state_uniform_f64(&ran) * (maxr - minr);
-            f64 std_math = log(x);
             f64 eagle_math = eagle_log(x);
 
-            i64 diff = f64_ulp_distance(std_math, eagle_math);
+            MpfrError error = ulp_error_vs_mpfr_log(x, eagle_math, mx, mlog);
+            i64 diff = (i64)nearbyint(error.ulps_error);
+
             ++count;
 
-            if(diff > 0)
-            {
-                f64 mpfr_diff = ulp_error_vs_mpfr_log(x, eagle_math, mx, mlog);
-                diff = (i64)nearbyint(mpfr_diff);
-                if(diff > 0) { ++count1; }
+            if(diff > 0) { ++count1; }
 
-                if(diff > 1)
-                {
-                    fprintf(stderr, "scalar input: %a stdlib log: %a log: %a diff in ulps %ld (%.2lf - mpfr)\n",
-                            x, std_math, eagle_math, diff, mpfr_diff);
-                }
+            if(diff > 1)
+            {
+                fprintf(stderr, "scalar input: %a mpfr log: %a custom log: %a difference in ulps %ld\n",
+                        x, error.true_value, eagle_math, diff);
             }
         }
     }
@@ -669,35 +670,29 @@ test_log_avx2(void)
             Vec256Pun x = {0};
             Vec256Pun eagle_math = {0};
 
-            f64 std_math[4];
-
             for(i64 j = 0; j < 4; ++j)
             {
                 f64 const minr = mins[range];
                 f64 const maxr = maxs[range];
 
                 x.arr[j] = minr + elk_random_state_uniform_f64(&ran) * (maxr - minr);
-                std_math[j] = log(x.arr[j]);
             }
 
             eagle_math.vec = eagle_avx2_log_pd(x.vec);
 
             for(i64 j = 0; j < 4; ++j)
             {
-                int64_t diff = f64_ulp_distance(std_math[j], eagle_math.arr[j]);
+                MpfrError error = ulp_error_vs_mpfr_log(x.arr[j], eagle_math.arr[j], mx, mlog);
+                i64 diff = (i64)nearbyint(error.ulps_error);
+
                 ++count;
 
-                if(diff > 0)
-                {
-                    f64 mpfr_diff = ulp_error_vs_mpfr_log(x.arr[j], eagle_math.arr[j], mx, mlog);
-                    diff = (i64)nearbyint(mpfr_diff);
-                    if(diff > 0) { ++count1; }
+                if(diff > 0) { ++count1; }
 
-                    if(diff > 1)
-                    {
-                        fprintf(stderr, "AVX2  input: %a stdlib log: %a custom log: %a difference in ulps %ld\n",
-                                x.arr[j], std_math[j], eagle_math.arr[j], diff);
-                    }
+                if(diff > 1)
+                {
+                    fprintf(stderr, "avx2 input: %a mpfr log: %a custom log: %a difference in ulps %ld\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
                 }
             }
         }
@@ -1198,35 +1193,29 @@ test_log_avx512(void)
             Vec512Pun x = {0};
             Vec512Pun eagle_math = {0};
 
-            f64 std_math[8];
-
             for(i64 j = 0; j < 8; ++j)
             {
                 f64 const minr = mins[range];
                 f64 const maxr = maxs[range];
 
                 x.arr[j] = minr + elk_random_state_uniform_f64(&ran) * (maxr - minr);
-                std_math[j] = log(x.arr[j]);
             }
 
             eagle_math.vec = eagle_avx512_log_pd(x.vec);
 
             for(i64 j = 0; j < 8; ++j)
             {
-                i64 diff = f64_ulp_distance(std_math[j], eagle_math.arr[j]);
+                MpfrError error = ulp_error_vs_mpfr_log(x.arr[j], eagle_math.arr[j], mx, mlog);
+                i64 diff = (i64)nearbyint(error.ulps_error);
+
                 ++count;
 
-                if(diff > 0)
-                {
-                    f64 mpfr_diff = ulp_error_vs_mpfr_log(x.arr[j], eagle_math.arr[j], mx, mlog);
-                    diff = (i64)nearbyint(mpfr_diff);
-                    if(diff > 0) { ++count1; }
+                if(diff > 0) { ++count1; }
 
-                    if(diff > 1)
-                    {
-                        fprintf(stderr, "AVX512 input: %a stdlib log: %a custom log: %a difference in ulps %ld\n",
-                                x.arr[j], std_math[j], eagle_math.arr[j], diff);
-                    }
+                if(diff > 1)
+                {
+                    fprintf(stderr, "avx512 input: %a mpfr log: %a custom log: %a difference in ulps %ld\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
                 }
             }
         }
