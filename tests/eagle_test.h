@@ -42,11 +42,11 @@ static inline f64 eagle_log1mexp(f64 x);            /* ln(1 - exp(-x))          
 static inline f64 eagle_log1pexp(f64 x);            /* ln(1 + exp(x))                         */
 static inline f64 eagle_logaddexp(f64 x, f64 y);    /* ln(exp(x) + exp(y))                    */ /* TODO */
 static inline f64 eagle_logsumexp(size n, f64 *xs); /* ln(exp(x1) + exp(x2) + ... + exp(xn))  */ /* TODO */
-static inline f64 eagle_logistic(f64 x);            /* ln(1 / (1 + exp(-x)))                  */ /* TODO */
-static inline f64 eagle_loglogistic(f64 x);         /* ln(logistic(x))                        */ /* TODO */
-static inline f64 eagle_logit(f64 x);               /* ln(x / (1 - x))                        */ /* TODO */
 
 /* NOTE: Consider if needed
+ * logistic: ln(1 / (1 + exp(-x)))
+ * log-logistic: ln(logistic(x))
+ * logit: ln(x / (1 - x))
  * softmax: xi -> exp(xi) / sum(exp(xj) for all j) 
  * softmax where inputs are in the log domain
  * softmax where inputs and outputs are in the log domain
