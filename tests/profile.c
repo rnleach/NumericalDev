@@ -749,29 +749,6 @@ main(i32 argc, char *argv[])
     }
 
     printf("\n");
-    printf("     exp() Std     Elapsed = %13ld\n", exp_std_elapsed);
-    printf("     exp() Scalar  Elapsed = %13ld\n", exp_scalar_elapsed);
-    printf("     exp() AVX2    Elapsed = %13ld\n", exp_avx2_elapsed);
-    printf("     exp() AVX5122 Elapsed = %13ld\n", exp_avx512_elapsed);
-    printf("     log() Std     Elapsed = %13ld\n", log_std_elapsed);
-    printf("     log() Scalar  Elapsed = %13ld\n", log_scalar_elapsed);
-    printf("     log() AVX2    Elapsed = %13ld\n", log_avx2_elapsed);
-    printf("     log() AVX5122 Elapsed = %13ld\n", log_avx512_elapsed);
-    printf("   expm1() Std     Elapsed = %13ld\n", expm1_std_elapsed);
-    printf("   expm1() Scalar  Elapsed = %13ld\n", expm1_scalar_elapsed);
-    printf("   expm1() AVX2    Elapsed = %13ld\n", expm1_avx2_elapsed);
-    printf("   expm1() AVX5122 Elapsed = %13ld\n", expm1_avx512_elapsed);
-    printf("   log1p() Std     Elapsed = %13ld\n", log1p_std_elapsed);
-    printf("   log1p() Scalar  Elapsed = %13ld\n", log1p_scalar_elapsed);
-    printf("   log1p() AVX2    Elapsed = %13ld\n", log1p_avx2_elapsed);
-    printf("   log1p() AVX5122 Elapsed = %13ld\n", log1p_avx512_elapsed);
-    printf("log1mexp() Scalar  Elapsed = %13ld\n", log1mexp_scalar_elapsed);
-    printf("log1mexp() AVX2    Elapsed = %13ld\n", log1mexp_avx2_elapsed);
-    printf("log1mexp() AVX5122 Elapsed = %13ld\n", log1mexp_avx512_elapsed);
-    printf("log1pexp() Scalar  Elapsed = %13ld\n", log1pexp_scalar_elapsed);
-    printf("log1pexp() AVX2    Elapsed = %13ld\n", log1pexp_avx2_elapsed);
-    printf("log1pexp() AVX5122 Elapsed = %13ld\n", log1pexp_avx512_elapsed);
-    printf("\n");
     printf("     exp() Scalar Speed up = %5.2lf\n", (f64)exp_std_elapsed / (f64)exp_scalar_elapsed);
     printf("     exp() AVX2 Speed up   = %5.2lf\n", (f64)exp_std_elapsed / (f64)exp_avx2_elapsed);
     printf("     exp() AVX512 Speed up = %5.2lf\n", (f64)exp_std_elapsed / (f64)exp_avx512_elapsed);
