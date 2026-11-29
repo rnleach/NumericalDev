@@ -75,11 +75,11 @@ test_exp_scalar(void)
 {
     /* Test special cases */
     f64 test_result;
-    test_result = eagle_exp(EAGLE_NAN);         Assert(isnan(test_result));
-    test_result = eagle_exp(EAGLE_POS_INF);     Assert(test_result == EAGLE_POS_INF);
-    test_result = eagle_exp(max_exp_arg + 1.0); Assert(test_result == EAGLE_POS_INF);
-    test_result = eagle_exp(EAGLE_NEG_INF);     Assert(test_result == 0.0);
-    test_result = eagle_exp(min_exp_arg - 1.0); Assert(test_result == 0.0);
+    test_result = eagle_exp(EAGLE_NAN);         PanicIf(!isnan(test_result));
+    test_result = eagle_exp(EAGLE_POS_INF);     PanicIf(test_result != EAGLE_POS_INF);
+    test_result = eagle_exp(max_exp_arg + 1.0); PanicIf(test_result != EAGLE_POS_INF);
+    test_result = eagle_exp(EAGLE_NEG_INF);     PanicIf(test_result != 0.0);
+    test_result = eagle_exp(min_exp_arg - 1.0); PanicIf(test_result != 0.0);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -152,10 +152,10 @@ test_log_scalar(void)
 {
     /* Test special cases */
     f64 test_result;
-    test_result = eagle_log(EAGLE_NAN);     Assert(isnan(test_result));
-    test_result = eagle_log(-1.0);          Assert(isnan(test_result));
-    test_result = eagle_log(0.0);           Assert(test_result == EAGLE_NEG_INF);
-    test_result = eagle_log(EAGLE_POS_INF); Assert(test_result == EAGLE_POS_INF);
+    test_result = eagle_log(EAGLE_NAN);     PanicIf(!isnan(test_result));
+    test_result = eagle_log(-1.0);          PanicIf(!isnan(test_result));
+    test_result = eagle_log(0.0);           PanicIf(test_result != EAGLE_NEG_INF);
+    test_result = eagle_log(EAGLE_POS_INF); PanicIf(test_result != EAGLE_POS_INF);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -229,11 +229,11 @@ test_expm1_scalar(void)
 {
     /* Test special cases */
     f64 test_result;
-    test_result = eagle_expm1(EAGLE_NAN);         Assert(isnan(test_result));
-    test_result = eagle_expm1(EAGLE_POS_INF);     Assert(test_result == EAGLE_POS_INF);
-    test_result = eagle_expm1(max_exp_arg + 1.0); Assert(test_result == EAGLE_POS_INF);
-    test_result = eagle_expm1(EAGLE_NEG_INF);     Assert(test_result == -1.0);
-    test_result = eagle_expm1(min_exp_arg - 1.0); Assert(test_result == -1.0);
+    test_result = eagle_expm1(EAGLE_NAN);         PanicIf(!isnan(test_result));
+    test_result = eagle_expm1(EAGLE_POS_INF);     PanicIf(test_result != EAGLE_POS_INF);
+    test_result = eagle_expm1(max_exp_arg + 1.0); PanicIf(test_result != EAGLE_POS_INF);
+    test_result = eagle_expm1(EAGLE_NEG_INF);     PanicIf(test_result != -1.0);
+    test_result = eagle_expm1(min_exp_arg - 1.0); PanicIf(test_result != -1.0);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -306,10 +306,10 @@ test_log1p_scalar(void)
 {
     /* Test special cases */
     f64 test_result;
-    test_result = eagle_log1p(EAGLE_NAN);     Assert(isnan(test_result));
-    test_result = eagle_log1p(-1.01);         Assert(isnan(test_result));
-    test_result = eagle_log1p(-1.0);          Assert(test_result == EAGLE_NEG_INF);
-    test_result = eagle_log1p(EAGLE_POS_INF); Assert(test_result == EAGLE_POS_INF);
+    test_result = eagle_log1p(EAGLE_NAN);     PanicIf(!isnan(test_result));
+    test_result = eagle_log1p(-1.01);         PanicIf(!isnan(test_result));
+    test_result = eagle_log1p(-1.0);          PanicIf(test_result != EAGLE_NEG_INF);
+    test_result = eagle_log1p(EAGLE_POS_INF); PanicIf(test_result != EAGLE_POS_INF);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -386,10 +386,10 @@ test_log1mexp_scalar(void)
 {
     /* Test special cases */
     f64 test_result;
-    test_result = eagle_log1mexp(EAGLE_NAN);     Assert(isnan(test_result));
-    test_result = eagle_log1mexp(-1.0);          Assert(isnan(test_result));
-    test_result = eagle_log1mexp(0.0);           Assert(test_result == EAGLE_NEG_INF);
-    test_result = eagle_log1mexp(EAGLE_POS_INF); Assert(test_result == 0.0);
+    test_result = eagle_log1mexp(EAGLE_NAN);     PanicIf(!isnan(test_result));
+    test_result = eagle_log1mexp(-1.0);          PanicIf(!isnan(test_result));
+    test_result = eagle_log1mexp(0.0);           PanicIf(test_result != EAGLE_NEG_INF);
+    test_result = eagle_log1mexp(EAGLE_POS_INF); PanicIf(test_result != 0.0);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -466,9 +466,9 @@ test_log1pexp_scalar(void)
 {
     /* Test special cases */
     f64 test_result;
-    test_result = eagle_log1pexp(EAGLE_NAN);     Assert(isnan(test_result));
-    test_result = eagle_log1pexp(EAGLE_NEG_INF); Assert(test_result == 0.0);
-    test_result = eagle_log1pexp(EAGLE_POS_INF); Assert(test_result == EAGLE_POS_INF);
+    test_result = eagle_log1pexp(EAGLE_NAN);     PanicIf(!isnan(test_result));
+    test_result = eagle_log1pexp(EAGLE_NEG_INF); PanicIf(test_result != 0.0);
+    test_result = eagle_log1pexp(EAGLE_POS_INF); PanicIf(test_result != EAGLE_POS_INF);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -548,14 +548,14 @@ test_exp_avx2(void)
     test_x.arr[3] = EAGLE_NEG_INF;
 
     test_result.vec = eagle_avx2_exp_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(test_result.arr[1] == EAGLE_POS_INF);
-    Assert(test_result.arr[2] == EAGLE_POS_INF);
-    Assert(test_result.arr[3] == 0.0);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(test_result.arr[1] != EAGLE_POS_INF);
+    PanicIf(test_result.arr[2] != EAGLE_POS_INF);
+    PanicIf(test_result.arr[3] != 0.0);
 
     test_x.arr[0] = min_exp_arg - 1.0;
     test_result.vec = eagle_avx2_exp_pd(test_x.vec);
-    Assert(test_result.arr[0] == 0.0);
+    PanicIf(test_result.arr[0] != 0.0);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -638,10 +638,10 @@ test_log_avx2(void)
     test_x.arr[3] = EAGLE_POS_INF;
 
     test_result.vec = eagle_avx2_log_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(isnan(test_result.arr[1]));
-    Assert(test_result.arr[2] == EAGLE_NEG_INF);
-    Assert(test_result.arr[3] == EAGLE_POS_INF);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(!isnan(test_result.arr[1]));
+    PanicIf(test_result.arr[2] != EAGLE_NEG_INF);
+    PanicIf(test_result.arr[3] != EAGLE_POS_INF);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -726,14 +726,14 @@ test_expm1_avx2(void)
     test_x.arr[3] = EAGLE_NEG_INF;
 
     test_result.vec = eagle_avx2_expm1_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(test_result.arr[1] == EAGLE_POS_INF);
-    Assert(test_result.arr[2] == EAGLE_POS_INF);
-    Assert(test_result.arr[3] == -1.0);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(test_result.arr[1] != EAGLE_POS_INF);
+    PanicIf(test_result.arr[2] != EAGLE_POS_INF);
+    PanicIf(test_result.arr[3] != -1.0);
 
     test_x.arr[0] = min_exp_arg - 1.0;
     test_result.vec = eagle_avx2_expm1_pd(test_x.vec);
-    Assert(test_result.arr[0] == -1.0);
+    PanicIf(test_result.arr[0] != -1.0);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -816,10 +816,10 @@ test_log1p_avx2(void)
     test_x.arr[3] = EAGLE_POS_INF;
 
     test_result.vec = eagle_avx2_log1p_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(isnan(test_result.arr[1]));
-    Assert(test_result.arr[2] == EAGLE_NEG_INF);
-    Assert(test_result.arr[3] == EAGLE_POS_INF);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(!isnan(test_result.arr[1]));
+    PanicIf(test_result.arr[2] != EAGLE_NEG_INF);
+    PanicIf(test_result.arr[3] != EAGLE_POS_INF);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -905,10 +905,10 @@ test_log1mexp_avx2(void)
     test_x.arr[3] = EAGLE_POS_INF;
 
     test_result.vec = eagle_avx2_log1mexp_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(isnan(test_result.arr[1]));
-    Assert(test_result.arr[2] == EAGLE_NEG_INF);
-    Assert(test_result.arr[3] == 0.0);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(!isnan(test_result.arr[1]));
+    PanicIf(test_result.arr[2] != EAGLE_NEG_INF);
+    PanicIf(test_result.arr[3] != 0.0);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -989,9 +989,9 @@ test_log1pexp_avx2(void)
     test_x.arr[2] = EAGLE_POS_INF;
 
     test_result.vec = eagle_avx2_log1pexp_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(test_result.arr[1] == 0.0);
-    Assert(test_result.arr[2] == EAGLE_POS_INF);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(test_result.arr[1] != 0.0);
+    PanicIf(test_result.arr[2] != EAGLE_POS_INF);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -1084,11 +1084,11 @@ test_exp_avx512(void)
     test_x.arr[4] = min_exp_arg - 1.0;
 
     test_result.vec = eagle_avx512_exp_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(test_result.arr[1] == EAGLE_POS_INF);
-    Assert(test_result.arr[2] == EAGLE_POS_INF);
-    Assert(test_result.arr[3] == 0.0);
-    Assert(test_result.arr[4] == 0.0);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(test_result.arr[1] != EAGLE_POS_INF);
+    PanicIf(test_result.arr[2] != EAGLE_POS_INF);
+    PanicIf(test_result.arr[3] != 0.0);
+    PanicIf(test_result.arr[4] != 0.0);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -1172,10 +1172,10 @@ test_log_avx512(void)
     test_x.arr[3] = EAGLE_POS_INF;
 
     test_result.vec = eagle_avx512_log_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(isnan(test_result.arr[1]));
-    Assert(test_result.arr[2] == EAGLE_NEG_INF);
-    Assert(test_result.arr[3] == EAGLE_POS_INF);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(!isnan(test_result.arr[1]));
+    PanicIf(test_result.arr[2] != EAGLE_NEG_INF);
+    PanicIf(test_result.arr[3] != EAGLE_POS_INF);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -1261,11 +1261,11 @@ test_expm1_avx512(void)
     test_x.arr[4] = min_exp_arg - 1.0;
 
     test_result.vec = eagle_avx512_expm1_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(test_result.arr[1] == EAGLE_POS_INF);
-    Assert(test_result.arr[2] == EAGLE_POS_INF);
-    Assert(test_result.arr[3] == -1.0);
-    Assert(test_result.arr[4] == -1.0);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(test_result.arr[1] != EAGLE_POS_INF);
+    PanicIf(test_result.arr[2] != EAGLE_POS_INF);
+    PanicIf(test_result.arr[3] != -1.0);
+    PanicIf(test_result.arr[4] != -1.0);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -1349,10 +1349,10 @@ test_log1p_avx512(void)
     test_x.arr[3] = EAGLE_POS_INF;
 
     test_result.vec = eagle_avx512_log1p_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(isnan(test_result.arr[1]));
-    Assert(test_result.arr[2] == EAGLE_NEG_INF);
-    Assert(test_result.arr[3] == EAGLE_POS_INF);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(!isnan(test_result.arr[1]));
+    PanicIf(test_result.arr[2] != EAGLE_NEG_INF);
+    PanicIf(test_result.arr[3] != EAGLE_POS_INF);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -1438,10 +1438,10 @@ test_log1mexp_avx512(void)
     test_x.arr[3] = EAGLE_POS_INF;
 
     test_result.vec = eagle_avx512_log1mexp_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(isnan(test_result.arr[1]));
-    Assert(test_result.arr[2] == EAGLE_NEG_INF);
-    Assert(test_result.arr[3] == 0.0);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(!isnan(test_result.arr[1]));
+    PanicIf(test_result.arr[2] != EAGLE_NEG_INF);
+    PanicIf(test_result.arr[3] != 0.0);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -1522,9 +1522,9 @@ test_log1pexp_avx512(void)
     test_x.arr[2] = EAGLE_POS_INF;
 
     test_result.vec = eagle_avx512_log1pexp_pd(test_x.vec);
-    Assert(isnan(test_result.arr[0]));
-    Assert(test_result.arr[1] == 0.0);
-    Assert(test_result.arr[2] == EAGLE_POS_INF);
+    PanicIf(!isnan(test_result.arr[0]));
+    PanicIf(test_result.arr[1] != 0.0);
+    PanicIf(test_result.arr[2] != EAGLE_POS_INF);
 
     /* Seed random number generator for reproducible results */
     ElkRandomState ran = elk_random_state_create(11);
@@ -1616,7 +1616,7 @@ test_runner(void *data)
 static inline void
 add_test(PakArrayLedger *ledger, ThreadData *tds, CoyFuture *futures, CoyBatchCompletion *bc, TestFunction fun)
 {
-    Assert(!pak_array_ledger_full(ledger));
+    PanicIf(pak_array_ledger_full(ledger));
 
     size idx = pak_array_ledger_push_back_index(ledger);
 
