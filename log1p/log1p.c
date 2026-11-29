@@ -191,7 +191,8 @@ eagle_avx512_log1p_pd(__m512d x)
     __mmask8 const posinf_mask  = _mm512_cmp_pd_mask(x, _mm512_set1_pd(EAGLE_POS_INF), _CMP_EQ_OQ);
     final = _mm512_mask_blend_pd(posinf_mask, final, _mm512_set1_pd(EAGLE_POS_INF));
 
-    __mmask8 const reals_mask = _mm512_cmp_pd_mask(x, _mm512_set1_pd(-1.0), _CMP_GT_OQ);
+    __mmask8 reals_mask = _mm512_cmp_pd_mask(x, _mm512_set1_pd(-1.0), _CMP_GT_OQ);
+    reals_mask = reals_mask & ~posinf_mask;
 
     __mmask8 const small_x_range_low = _mm512_cmp_pd_mask(x, _mm512_set1_pd(-0x1.2bec333018867p-2), _CMP_GE_OQ);
     __mmask8 const small_x_range_high = _mm512_cmp_pd_mask(x, _mm512_set1_pd(0x1.a827999fcef32p-2), _CMP_LE_OQ);

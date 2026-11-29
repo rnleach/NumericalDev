@@ -222,14 +222,6 @@ eagle_avx512_expm1_pd(__m512d x)
     __mmask8 too_big_mask   = _mm512_cmp_pd_mask(x, MAX_EXP, _CMP_GT_OQ);
     __mmask8 too_small_mask = _mm512_cmp_pd_mask(x, MIN_EXP, _CMP_LT_OQ);
 
-    __m512d result = x;  
-
-    /* Handle specials with masks */
-    result = _mm512_mask_mov_pd(result, too_big_mask, _mm512_set1_pd(EAGLE_POS_INF));
-    result = _mm512_mask_mov_pd(result, too_small_mask, _mm512_set1_pd(-1.0));
-
-    __mmask8 special_mask = _mm512_kor(isnan_mask, _mm512_kor(too_big_mask, too_small_mask));
-
     /* Accurate range reduction: x = n * ln(2) + r */
     __m512d n = _mm512_roundscale_pd(_mm512_mul_pd(x, INV_LN2), (_MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC));
 
@@ -283,6 +275,8 @@ eagle_avx512_expm1_pd(__m512d x)
     __m512d twon2 = _mm512_scalef_pd(_mm512_set1_pd(1.0), _mm512_cvtepi64_pd(n2));
     __m512d scale = _mm512_scalef_pd(_mm512_set1_pd(1.0), _mm512_cvtepi64_pd(n_int));
 
+    __m512d result = x;  
+
     /* Don't muck up the results by doing uneeded scaling. */
     __mmask8 zero_mask = _mm512_cmpeq_epi64_mask(n_int, _mm512_set1_epi64(0));
     result = _mm512_mask_mov_pd(result, zero_mask, p_full);
@@ -293,10 +287,15 @@ eagle_avx512_expm1_pd(__m512d x)
     result = _mm512_mask_mov_pd(result, large_mask, term);
     
     /* Apply scaling sequentially: normal_res = (p * 2^n1) * 2^n2 */
-    __mmask8 remaining_mask = ~(special_mask | large_mask | zero_mask);
+    __mmask8 remaining_mask = ~(large_mask | zero_mask);
     __m512d term1 = _mm512_fmadd_pd(scale, r, _mm512_sub_pd(scale, _mm512_set1_pd(1.0)));
     term = _mm512_fmadd_pd(scale, _mm512_mul_pd(_mm512_mul_pd(r, r), p), term1);
     result = _mm512_mask_mov_pd(result, remaining_mask, term);
+
+    /* Handle specials with masks */
+    result = _mm512_mask_mov_pd(result, too_big_mask, _mm512_set1_pd(EAGLE_POS_INF));
+    result = _mm512_mask_mov_pd(result, too_small_mask, _mm512_set1_pd(-1.0));
+    result = _mm512_mask_mov_pd(result, isnan_mask, _mm512_set1_pd(EAGLE_NAN));
 
     return result;
 }
