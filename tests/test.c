@@ -30,6 +30,13 @@ static f64 const max_exp_arg = +0x1.62e42fefa39efp+0009;
 
 #define COUNT_TRIALS (8LL * 1000000LL)
 
+static inline void
+print_error_stats(char const *fun_name, char const *mode, i64 count, i64 count1, f64 max_err, f64 max_err_x)
+{
+    fprintf(stdout, "%8s - %-6s |  %5.2lf%% of cases were 1 ULP off, maximum error = %.2lf ulps at x=(%e, %a)\n",
+            fun_name, mode, (f64)count1 / (f64)count * 100.0, max_err, max_err_x, max_err_x);
+}
+
 typedef struct
 {
     f64 true_value;
@@ -49,9 +56,7 @@ ulp_error_vs_mpfr(f64 x, f64 my_val, mpfr_t mx, mpfr_t mtrue)
         /* measure in units of the smallest positive double */
         mpfr_mul_2si(mtrue, mtrue, 1074, MPFR_RNDN);
     } else {
-        /* 2^(exp-53) is the normal ulp;
-           for subnormals MPFR still gives the normalized exp,
-           so we clamp the scale factor. */
+        /* 2^(exp-53) is the normal ulp; for subnormals MPFR still gives the normalized exp, so we clamp the scale factor. */
         mpfr_exp_t e = mpfr_get_exp(mx);
         mpfr_exp_t scale = 53 - e;
         if (e < -1021)               /* subnormal */
@@ -107,6 +112,8 @@ test_exp_scalar(void)
     mpfr_t mx, mexp;
     mpfr_init2(mx, 53);
     mpfr_init2(mexp, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -119,16 +126,19 @@ test_exp_scalar(void)
             f64 eagle_math = eagle_exp(x);
 
             MpfrError error = ulp_error_vs_mpfr_exp(x, eagle_math, mx, mexp);
-            i64 diff = (i64)nearbyint(error.ulps_error);
+
+            b32 max_err = error.ulps_error > max_ulps_err;
+            max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+            max_ulps_x   =  max_err ? x: max_ulps_x;
 
             ++count;
 
-            if(diff > 0) { ++count1; }
+            if(error.ulps_error >= 1.0) { ++count1; }
 
-            if(diff > 1)
+            if(error.ulps_error > 1.0)
             {
-                fprintf(stderr, "scalar input: %a mpfr exp: %a custom exp: %a difference in ulps %ld\n",
-                        x, error.true_value, eagle_math, diff);
+                fprintf(stderr, "scalar input: %a mpfr exp: %a custom exp: %a difference in ulps %.1lf\n",
+                        x, error.true_value, eagle_math, error.ulps_error);
             }
         }
     }
@@ -137,7 +147,7 @@ test_exp_scalar(void)
     mpfr_clear(mx);
     mpfr_clear(mexp);
 
-    fprintf(stdout, "     exp - Scalar |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("exp", "Scalar", count, count1, max_ulps_err, max_ulps_x);
 }
 
 static inline MpfrError
@@ -185,6 +195,8 @@ test_log_scalar(void)
     mpfr_t mx, mlog;
     mpfr_init2(mx, 53);
     mpfr_init2(mlog, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -197,16 +209,19 @@ test_log_scalar(void)
             f64 eagle_math = eagle_log(x);
 
             MpfrError error = ulp_error_vs_mpfr_log(x, eagle_math, mx, mlog);
-            i64 diff = (i64)nearbyint(error.ulps_error);
+
+            b32 max_err = error.ulps_error > max_ulps_err;
+            max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+            max_ulps_x   =  max_err ? x: max_ulps_x;
 
             ++count;
 
-            if(diff > 0) { ++count1; }
+            if(error.ulps_error >= 1.0) { ++count1; }
 
-            if(diff > 1)
+            if(error.ulps_error > 1.0)
             {
-                fprintf(stderr, "scalar input: %a mpfr log: %a custom log: %a difference in ulps %ld\n",
-                        x, error.true_value, eagle_math, diff);
+                fprintf(stderr, "scalar input: %a mpfr log: %a custom log: %a difference in ulps %.1lf\n",
+                        x, error.true_value, eagle_math, error.ulps_error);
             }
         }
     }
@@ -215,7 +230,7 @@ test_log_scalar(void)
     mpfr_clear(mx);
     mpfr_clear(mlog);
 
-    fprintf(stdout, "     log - Scalar |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log", "Scalar", count, count1, max_ulps_err, max_ulps_x);
 }
 
 static inline MpfrError
@@ -263,6 +278,8 @@ test_expm1_scalar(void)
     mpfr_t mx, mexp;
     mpfr_init2(mx, 53);
     mpfr_init2(mexp, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -275,16 +292,19 @@ test_expm1_scalar(void)
             f64 eagle_math = eagle_expm1(x);
 
             MpfrError error = ulp_error_vs_mpfr_expm1(x, eagle_math, mx, mexp);
-            i64 diff = (i64)nearbyint(error.ulps_error);
+
+            b32 max_err = error.ulps_error > max_ulps_err;
+            max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+            max_ulps_x   =  max_err ? x: max_ulps_x;
 
             ++count;
 
-            if(diff > 0) { ++count1; }
+            if(error.ulps_error >= 1.0) { ++count1; }
 
-            if(diff > 1)
+            if(error.ulps_error > 1.0)
             {
-                fprintf(stderr, "scalar input: %a mpfr expm1: %a custom log: %a difference in ulps %ld\n",
-                        x, error.true_value, eagle_math, diff);
+                fprintf(stderr, "scalar input: %a mpfr expm1: %a custom log: %a difference in ulps %.1lf\n",
+                        x, error.true_value, eagle_math, error.ulps_error);
             }
         }
     }
@@ -293,7 +313,7 @@ test_expm1_scalar(void)
     mpfr_clear(mx);
     mpfr_clear(mexp);
 
-    fprintf(stdout, "   expm1 - Scalar |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("expm1", "Scalar", count, count1, max_ulps_err, max_ulps_x);
 }
 
 static inline MpfrError
@@ -341,6 +361,8 @@ test_log1p_scalar(void)
     mpfr_t mx, mlog1p;
     mpfr_init2(mx, 53);
     mpfr_init2(mlog1p, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -353,16 +375,19 @@ test_log1p_scalar(void)
             f64 eagle_math = eagle_log1p(x);
 
             MpfrError error = ulp_error_vs_mpfr_log1p(x, eagle_math, mx, mlog1p);
-            i64 diff = (i64)nearbyint(error.ulps_error);
+
+            b32 max_err = error.ulps_error > max_ulps_err;
+            max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+            max_ulps_x   =  max_err ? x: max_ulps_x;
 
             ++count;
 
-            if(diff > 0) { ++count1; }
+            if(error.ulps_error >= 1.0) { ++count1; }
 
-            if(diff > 1)
+            if(error.ulps_error > 1.0)
             {
-                fprintf(stderr, "scalar input: %a mpfr log1p: %a custom log1p: %a difference in ulps %ld\n",
-                        x, error.true_value, eagle_math, diff);
+                fprintf(stderr, "scalar input: %a mpfr log1p: %a custom log1p: %a difference in ulps %.1lf\n",
+                        x, error.true_value, eagle_math, error.ulps_error);
             }
         }
     }
@@ -371,7 +396,7 @@ test_log1p_scalar(void)
     mpfr_clear(mx);
     mpfr_clear(mlog1p);
 
-    fprintf(stdout, "   log1p - Scalar |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log1p", "Scalar", count, count1, max_ulps_err, max_ulps_x);
 }
 
 static inline MpfrError
@@ -421,6 +446,8 @@ test_log1mexp_scalar(void)
     mpfr_t mx, mt;
     mpfr_init2(mx, 53);
     mpfr_init2(mt, 256);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -433,16 +460,19 @@ test_log1mexp_scalar(void)
             f64 eagle_math = eagle_log1mexp(x);
 
             MpfrError error = ulp_error_vs_mpfr_log1mexp(x, eagle_math, mx, mt);
-            i64 diff = (i64)nearbyint(error.ulps_error);
+
+            b32 max_err = error.ulps_error > max_ulps_err;
+            max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+            max_ulps_x   =  max_err ? x: max_ulps_x;
 
             ++count;
 
-            if(diff > 0) { ++count1; }
+            if(error.ulps_error >= 1.0) { ++count1; }
 
-            if(diff > 1)
+            if(error.ulps_error > 1.0)
             {
-                fprintf(stderr, "scalar input: %a mpfr log1mexp: %a custom log1mexp: %a difference in ulps %ld\n",
-                        x, error.true_value, eagle_math, diff);
+                fprintf(stderr, "scalar input: %a mpfr log1mexp: %a custom log1mexp: %a difference in ulps %.1lf\n",
+                        x, error.true_value, eagle_math, error.ulps_error);
             }
         }
     }
@@ -450,7 +480,7 @@ test_log1mexp_scalar(void)
     /* Clean up mpfr memory */
     mpfr_clears(mx, mt, (mpfr_ptr)0);
 
-    fprintf(stdout, "log1mexp - Scalar |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log1mexp", "Scalar", count, count1, max_ulps_err, max_ulps_x);
 }
 
 static inline MpfrError
@@ -499,6 +529,8 @@ test_log1pexp_scalar(void)
     mpfr_t mx, mt;
     mpfr_init2(mx, 53);
     mpfr_init2(mt, 256);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -510,20 +542,21 @@ test_log1pexp_scalar(void)
             f64 x = minr + elk_random_state_uniform_f64(&ran) * (maxr - minr);
 
             f64 eagle_math = eagle_log1pexp(x);
+
             MpfrError result = ulp_error_vs_mpfr_log1pexp(x, eagle_math, mx, mt);
-            i64 diff = (i64)nearbyint(result.ulps_error);
+
+            b32 max_err = result.ulps_error > max_ulps_err;
+            max_ulps_err = max_err ? result.ulps_error : max_ulps_err;
+            max_ulps_x   =  max_err ? x: max_ulps_x;
 
             ++count;
 
-            if(diff > 0) 
-            {
-                ++count1; 
+            if(result.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
-                {
-                    fprintf(stderr, "scalar input: %a stdlib log1pexp: %a custom log1pexp: %a difference in ulps %ld\n",
-                            x, result.true_value, eagle_math, diff);
-                }
+            if(result.ulps_error > 1.0)
+            {
+                fprintf(stderr, "scalar input: %a mpfr log1pexp: %a custom log1pexp: %a difference in ulps %.1lf\n",
+                        x, result.true_value, eagle_math, result.ulps_error);
             }
         }
     }
@@ -531,7 +564,7 @@ test_log1pexp_scalar(void)
     /* Clean up mpfr memory */
     mpfr_clears(mx, mt, (mpfr_ptr)0);
 
-    fprintf(stdout, "log1pexp - Scalar |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log1pexp", "Scalar", count, count1, max_ulps_err, max_ulps_x);
 }
 
 #ifdef __AVX2__ 
@@ -584,6 +617,8 @@ test_exp_avx2(void)
     mpfr_t mx, mexp;
     mpfr_init2(mx, 53);
     mpfr_init2(mexp, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -605,16 +640,19 @@ test_exp_avx2(void)
             for(i32 j = 0; j < 4; ++j)
             {
                 MpfrError error = ulp_error_vs_mpfr_exp(x.arr[j], eagle_math.arr[j], mx, mexp);
-                i64 diff = (i64)nearbyint(error.ulps_error);
+
+                b32 max_err = error.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) { ++count1; }
+                if(error.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
+                if(error.ulps_error > 1.0)
                 {
-                    fprintf(stderr, "avx2 input: %a mpfr exp: %a custom exp: %a difference in ulps %ld\n",
-                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
+                    fprintf(stderr, "avx2 input: %a mpfr exp: %a custom exp: %a difference in ulps %.1lf\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], error.ulps_error);
                 }
             }
         }
@@ -624,7 +662,7 @@ test_exp_avx2(void)
     mpfr_clear(mx);
     mpfr_clear(mexp);
 
-    fprintf(stdout, "     exp - AVX2   |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("exp", "AVX2", count, count1, max_ulps_err, max_ulps_x);
 }
 
 void
@@ -666,6 +704,8 @@ test_log_avx2(void)
     mpfr_t mx, mlog;
     mpfr_init2(mx, 53);
     mpfr_init2(mlog, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -687,16 +727,19 @@ test_log_avx2(void)
             for(i64 j = 0; j < 4; ++j)
             {
                 MpfrError error = ulp_error_vs_mpfr_log(x.arr[j], eagle_math.arr[j], mx, mlog);
-                i64 diff = (i64)nearbyint(error.ulps_error);
+
+                b32 max_err = error.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) { ++count1; }
+                if(error.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
+                if(error.ulps_error > 1.0)
                 {
-                    fprintf(stderr, "avx2 input: %a mpfr log: %a custom log: %a difference in ulps %ld\n",
-                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
+                    fprintf(stderr, "avx2 input: %a mpfr log: %a custom log: %a difference in ulps %.1lf\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], error.ulps_error);
                 }
             }
         }
@@ -706,7 +749,7 @@ test_log_avx2(void)
     mpfr_clear(mx);
     mpfr_clear(mlog);
 
-    fprintf(stdout, "     log - AVX2   |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log", "AVX2", count, count1, max_ulps_err, max_ulps_x);
 }
 
 void
@@ -751,6 +794,8 @@ test_expm1_avx2(void)
     mpfr_t mx, mexp;
     mpfr_init2(mx, 53);
     mpfr_init2(mexp, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -772,16 +817,19 @@ test_expm1_avx2(void)
             for(i32 j = 0; j < 4; ++j)
             {
                 MpfrError error = ulp_error_vs_mpfr_expm1(x.arr[j], eagle_math.arr[j], mx, mexp);
-                i64 diff = (i64)nearbyint(error.ulps_error);
+
+                b32 max_err = error.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) { ++count1; }
+                if(error.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
+                if(error.ulps_error > 1.0)
                 {
-                    fprintf(stderr, "avx2 input: %a mpfr expm1: %a custom log: %a difference in ulps %ld\n",
-                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
+                    fprintf(stderr, "avx2 input: %a mpfr expm1: %a custom log: %a difference in ulps %.1lf\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], error.ulps_error);
                 }
             }
         }
@@ -791,7 +839,7 @@ test_expm1_avx2(void)
     mpfr_clear(mx);
     mpfr_clear(mexp);
 
-    fprintf(stdout, "   expm1 - AVX2   |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("expm1", "AVX2", count, count1, max_ulps_err, max_ulps_x);
 }
 
 void
@@ -833,6 +881,8 @@ test_log1p_avx2(void)
     mpfr_t mx, mlog1p;
     mpfr_init2(mx, 53);
     mpfr_init2(mlog1p, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -854,16 +904,19 @@ test_log1p_avx2(void)
             for(i64 j = 0; j < 4; ++j)
             {
                 MpfrError error = ulp_error_vs_mpfr_log1p(x.arr[j], eagle_math.arr[j], mx, mlog1p);
-                i64 diff = (i64)nearbyint(error.ulps_error);
+
+                b32 max_err = error.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) { ++count1; }
+                if(error.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
+                if(error.ulps_error > 1.0)
                 {
-                    fprintf(stderr, "avx2 input: %a mpfr log1p: %a custom log1p: %a difference in ulps %ld\n",
-                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
+                    fprintf(stderr, "avx2 input: %a mpfr log1p: %a custom log1p: %a difference in ulps %.1lf\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], error.ulps_error);
                 }
             }
         }
@@ -873,7 +926,7 @@ test_log1p_avx2(void)
     mpfr_clear(mx);
     mpfr_clear(mlog1p);
 
-    fprintf(stdout, "   log1p - AVX2   |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log1p", "AVX2", count, count1, max_ulps_err, max_ulps_x);
 }
 
 void
@@ -913,6 +966,9 @@ test_log1mexp_avx2(void)
     mpfr_t mx, mt;
     mpfr_init2(mx, 53);
     mpfr_init2(mt, 256);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
+
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -934,16 +990,19 @@ test_log1mexp_avx2(void)
             for(i64 j = 0; j < 4; ++j)
             {
                 MpfrError error = ulp_error_vs_mpfr_log1mexp(x.arr[j], eagle_math.arr[j], mx, mt);
-                i64 diff = (i64)nearbyint(error.ulps_error);
+
+                b32 max_err = error.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) { ++count1; }
+                if(error.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
+                if(error.ulps_error > 1.0)
                 {
-                    fprintf(stderr, "avx2 input: %a mpfr log1mexp: %a custom log1mexp: %a difference in ulps %ld\n",
-                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
+                    fprintf(stderr, "avx2 input: %a mpfr log1mexp: %a custom log1mexp: %a difference in ulps %.1lf\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], error.ulps_error);
                 }
             }
         }
@@ -952,7 +1011,7 @@ test_log1mexp_avx2(void)
     /* Clean up mpfr memory */
     mpfr_clears(mx, mt, (mpfr_ptr)0);
 
-    fprintf(stdout, "log1mexp - AVX2   |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log1mexp", "AVX2", count, count1, max_ulps_err, max_ulps_x);
 }
 
 void
@@ -993,6 +1052,8 @@ test_log1pexp_avx2(void)
     mpfr_t mx, mt;
     mpfr_init2(mx, 53);
     mpfr_init2(mt, 256);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -1014,19 +1075,19 @@ test_log1pexp_avx2(void)
             for(i64 j = 0; j < 4; ++j)
             {
                 MpfrError result = ulp_error_vs_mpfr_log1pexp(x.arr[j], eagle_math.arr[j], mx, mt);
-                i64 diff = (i64)nearbyint(result.ulps_error);
+
+                b32 max_err = result.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? result.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) 
-                {
-                    ++count1; 
+                if(result.ulps_error >= 1.0) { ++count1; }
 
-                    if(diff > 1)
-                    {
-                        fprintf(stderr, "avx2 input: %a mpfr log1pexp: %a custom log1pexp: %a difference in ulps %ld\n",
-                                x.arr[j], result.true_value, eagle_math.arr[j], diff);
-                    }
+                if(result.ulps_error > 1.0)
+                {
+                    fprintf(stderr, "avx2 input: %a mpfr log1pexp: %a custom log1pexp: %a difference in ulps %.1lf\n",
+                            x.arr[j], result.true_value, eagle_math.arr[j], result.ulps_error);
                 }
             }
         }
@@ -1035,7 +1096,7 @@ test_log1pexp_avx2(void)
     /* Clean up mpfr memory */
     mpfr_clears(mx, mt, (mpfr_ptr)0);
 
-    fprintf(stdout, "log1pexp - AVX2   |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log1pexp", "AVX2", count, count1, max_ulps_err, max_ulps_x);
 }
 
 #endif
@@ -1088,6 +1149,8 @@ test_exp_avx512(void)
     mpfr_t mx, mexp;
     mpfr_init2(mx, 53);
     mpfr_init2(mexp, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -1110,16 +1173,19 @@ test_exp_avx512(void)
             for(i64 j = 0; j < 8; ++j)
             {
                 MpfrError error = ulp_error_vs_mpfr_exp(x.arr[j], eagle_math.arr[j], mx, mexp);
-                i64 diff = (i64)nearbyint(error.ulps_error);
+
+                b32 max_err = error.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) { ++count1; }
+                if(error.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
+                if(error.ulps_error > 1.0)
                 {
-                    fprintf(stderr, "AVX512 input: %a mpfr exp: %a custom exp: %a difference in ulps %ld\n",
-                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
+                    fprintf(stderr, "AVX512 input: %a mpfr exp: %a custom exp: %a difference in ulps %.1lf\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], error.ulps_error);
                 }
             }
         }
@@ -1129,7 +1195,7 @@ test_exp_avx512(void)
     mpfr_clear(mx);
     mpfr_clear(mexp);
 
-    fprintf(stdout, "     exp - AVX512 |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("exp", "AVX512", count, count1, max_ulps_err, max_ulps_x);
 }
 
 void
@@ -1171,6 +1237,8 @@ test_log_avx512(void)
     mpfr_t mx, mlog;
     mpfr_init2(mx, 53);
     mpfr_init2(mlog, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -1192,16 +1260,19 @@ test_log_avx512(void)
             for(i64 j = 0; j < 8; ++j)
             {
                 MpfrError error = ulp_error_vs_mpfr_log(x.arr[j], eagle_math.arr[j], mx, mlog);
-                i64 diff = (i64)nearbyint(error.ulps_error);
+
+                b32 max_err = error.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) { ++count1; }
+                if(error.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
+                if(error.ulps_error > 1.0)
                 {
-                    fprintf(stderr, "avx512 input: %a mpfr log: %a custom log: %a difference in ulps %ld\n",
-                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
+                    fprintf(stderr, "avx512 input: %a mpfr log: %a custom log: %a difference in ulps %.1lf\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], error.ulps_error);
                 }
             }
         }
@@ -1211,7 +1282,7 @@ test_log_avx512(void)
     mpfr_clear(mx);
     mpfr_clear(mlog);
 
-    fprintf(stdout, "     log - AVX512 |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log", "AVX512", count, count1, max_ulps_err, max_ulps_x);
 }
 
 void
@@ -1254,6 +1325,8 @@ test_expm1_avx512(void)
     mpfr_t mx, mexp;
     mpfr_init2(mx, 53);
     mpfr_init2(mexp, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -1278,16 +1351,19 @@ test_expm1_avx512(void)
             for(i64 j = 0; j < 8; ++j)
             {
                 MpfrError error = ulp_error_vs_mpfr_expm1(x.arr[j], eagle_math.arr[j], mx, mexp);
-                i64 diff = (i64)nearbyint(error.ulps_error);
+
+                b32 max_err = error.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) { ++count1; }
+                if(error.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
+                if(error.ulps_error > 1.0)
                 {
-                    fprintf(stderr, "avx512 input: %a mpfr expm1: %a custom log: %a difference in ulps %ld\n",
-                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
+                    fprintf(stderr, "avx512 input: %a mpfr expm1: %a custom log: %a difference in ulps %.1lf\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], error.ulps_error);
                 }
             }
         }
@@ -1297,7 +1373,7 @@ test_expm1_avx512(void)
     mpfr_clear(mx);
     mpfr_clear(mexp);
 
-    fprintf(stdout, "   expm1 - AVX512 |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("expm1", "AVX512", count, count1, max_ulps_err, max_ulps_x);
 }
 
 void
@@ -1339,6 +1415,8 @@ test_log1p_avx512(void)
     mpfr_t mx, mlog1p;
     mpfr_init2(mx, 53);
     mpfr_init2(mlog1p, 200);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -1360,16 +1438,19 @@ test_log1p_avx512(void)
             for(i64 j = 0; j < 8; ++j)
             {
                 MpfrError error = ulp_error_vs_mpfr_log1p(x.arr[j], eagle_math.arr[j], mx, mlog1p);
-                i64 diff = (i64)nearbyint(error.ulps_error);
+
+                b32 max_err = error.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) { ++count1; }
+                if(error.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
+                if(error.ulps_error > 1.0)
                 {
-                    fprintf(stderr, "avx512 input: %a mpfr log1p: %a custom log1p: %a difference in ulps %ld\n",
-                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
+                    fprintf(stderr, "avx512 input: %a mpfr log1p: %a custom log1p: %a difference in ulps %.1lf\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], error.ulps_error);
                 }
             }
         }
@@ -1379,7 +1460,7 @@ test_log1p_avx512(void)
     mpfr_clear(mx);
     mpfr_clear(mlog1p);
 
-    fprintf(stdout, "   log1p - AVX512 |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log1p", "AVX512", count, count1, max_ulps_err, max_ulps_x);
 }
 
 void
@@ -1419,6 +1500,8 @@ test_log1mexp_avx512(void)
     mpfr_t mx, mt;
     mpfr_init2(mx, 53);
     mpfr_init2(mt, 256);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -1440,16 +1523,19 @@ test_log1mexp_avx512(void)
             for(i64 j = 0; j < 8; ++j)
             {
                 MpfrError error = ulp_error_vs_mpfr_log1mexp(x.arr[j], eagle_math.arr[j], mx, mt);
-                i64 diff = (i64)nearbyint(error.ulps_error);
+
+                b32 max_err = error.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? error.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) { ++count1; }
+                if(error.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
+                if(error.ulps_error > 1.0)
                 {
-                    fprintf(stderr, "avx512 input: %a mpfr log1mexp: %a custom log1mexp: %a difference in ulps %ld\n",
-                            x.arr[j], error.true_value, eagle_math.arr[j], diff);
+                    fprintf(stderr, "avx512 input: %a mpfr log1mexp: %a custom log1mexp: %a difference in ulps %.1lf\n",
+                            x.arr[j], error.true_value, eagle_math.arr[j], error.ulps_error);
                 }
             }
         }
@@ -1458,7 +1544,7 @@ test_log1mexp_avx512(void)
     /* Clean up mpfr memory */
     mpfr_clears(mx, mt, (mpfr_ptr)0);
 
-    fprintf(stdout, "log1mexp - AVX512 |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log1mexp", "AVX512", count, count1, max_ulps_err, max_ulps_x);
 }
 
 void
@@ -1499,6 +1585,8 @@ test_log1pexp_avx512(void)
     mpfr_t mx, mt;
     mpfr_init2(mx, 53);
     mpfr_init2(mt, 256);
+    f64 max_ulps_err = -DBL_MAX;
+    f64 max_ulps_x = EAGLE_NAN;
 
     for(size range = 0; range < ECO_ARRAY_SIZE(lows); ++range)
     {
@@ -1520,16 +1608,19 @@ test_log1pexp_avx512(void)
             for(i64 j = 0; j < 8; ++j)
             {
                 MpfrError result = ulp_error_vs_mpfr_log1pexp(x.arr[j], eagle_math.arr[j], mx, mt);
-                i64 diff = (i64)nearbyint(result.ulps_error);
+
+                b32 max_err = result.ulps_error > max_ulps_err;
+                max_ulps_err = max_err ? result.ulps_error : max_ulps_err;
+                max_ulps_x   =  max_err ? x.arr[j]: max_ulps_x;
 
                 ++count;
 
-                if(diff > 0) { ++count1; }
+                if(result.ulps_error >= 1.0) { ++count1; }
 
-                if(diff > 1)
+                if(result.ulps_error > 1.0)
                 {
-                    fprintf(stderr, "avx512 input: %a mpfr log1pexp: %a custom log1pexp: %a difference in ulps %ld\n",
-                            x.arr[j], result.true_value, eagle_math.arr[j], diff);
+                    fprintf(stderr, "avx512 input: %a mpfr log1pexp: %a custom log1pexp: %a difference in ulps %.1lf\n",
+                            x.arr[j], result.true_value, eagle_math.arr[j], result.ulps_error);
                 }
             }
         }
@@ -1538,7 +1629,7 @@ test_log1pexp_avx512(void)
     /* Clean up mpfr memory */
     mpfr_clears(mx, mt, (mpfr_ptr)0);
 
-    fprintf(stdout, "log1pexp - AVX512 |  %5.2lf%% of cases were 1 ULP off\n", (f64)count1 / (f64)count * 100.0); fflush(stdout);
+    print_error_stats("log1pexp", "AVX512", count, count1, max_ulps_err, max_ulps_x);
 }
 
 #endif
